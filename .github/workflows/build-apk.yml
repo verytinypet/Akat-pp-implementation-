@@ -1,5 +1,5 @@
 
-name: Build Android APK
+name: Build OsuDroid Akatsuki RXPP APK
 
 on:
   workflow_dispatch:
@@ -21,7 +21,7 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Check out repository
+      - name: Checkout repository
         uses: actions/checkout@v4
 
       - name: Set up Java
@@ -45,7 +45,9 @@ jobs:
           "$SDKMANAGER" --install \
             "platform-tools" \
             "platforms;android-36" \
-            "build-tools;36.0.0"
+            "build-tools;36.0.0" \
+            "ndk;30.0.16248370" \
+            "cmake;4.1.2"
 
       - name: Reassemble source ZIP
         run: |
@@ -59,18 +61,41 @@ jobs:
             > OsuDroid-Akatsuki-RXPP-Source.zip
 
           unzip -t OsuDroid-Akatsuki-RXPP-Source.zip
+          mkdir source
           unzip -q OsuDroid-Akatsuki-RXPP-Source.zip -d source
+
+      - name: Check source files
+        working-directory: source
+        run: |
+          test -f gradlew
+          test -f build.gradle
+          chmod +x gradlew
 
       - name: Build release APK
         working-directory: source
         run: |
-          chmod +x gradlew
-          ./gradlew --no-daemon --stacktrace assembleRelease
+          ./gradlew \
+            --no-daemon \
+            --stacktrace \
+            --console=plain \
+            assembleRelease
 
       - name: Upload APK
+        if: success()
         uses: actions/upload-artifact@v4
         with:
           name: OsuDroid-Akatsuki-RXPP-release-apk
-          path: source/build/outputs/apk/release/*.apk
+          path: source/**/build/outputs/apk/release/*.apk
           if-no-files-found: error
           retention-days: 14
+
+      - name: Upload build logs
+        if: always() && failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: OsuDroid-RXPP-build-logs
+          path: |
+            source/**/build/reports/
+            source/**/build/outputs/logs/
+          if-no-files-found: ignore
+          retention-days: 7
