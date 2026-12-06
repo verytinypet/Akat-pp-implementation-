@@ -1,0 +1,68 @@
+
+name: Build Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'OsuDroid-Akatsuki-RXPP-Source.zip.part0*'
+      - '.github/workflows/build-apk.yml'
+
+permissions:
+  contents: read
+
+env:
+  JAVA_VERSION: '17'
+  ANDROID_NDK_VERSION: '30.0.16248370'
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK packages
+        run: |
+          sdkmanager --install \
+            "platform-tools" \
+            "platforms;android-36" \
+            "build-tools;36.0.0" \
+            "ndk;${ANDROID_NDK_VERSION}"
+
+      - name: Reassemble source ZIP
+        run: |
+          cat \
+            OsuDroid-Akatsuki-RXPP-Source.zip.part00 \
+            OsuDroid-Akatsuki-RXPP-Source.zip.part01 \
+            OsuDroid-Akatsuki-RXPP-Source.zip.part02 \
+            OsuDroid-Akatsuki-RXPP-Source.zip.part03 \
+            OsuDroid-Akatsuki-RXPP-Source.zip.part04 \
+            OsuDroid-Akatsuki-RXPP-Source.zip.part05 \
+            > OsuDroid-Akatsuki-RXPP-Source.zip
+
+          unzip -t OsuDroid-Akatsuki-RXPP-Source.zip
+          unzip -q OsuDroid-Akatsuki-RXPP-Source.zip -d source
+
+      - name: Build release APK
+        working-directory: source
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon --stacktrace assembleRelease
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: OsuDroid-Akatsuki-RXPP-release-apk
+          path: source/build/outputs/apk/release/*.apk
+          if-no-files-found: error
+          retention-days: 14
